@@ -236,13 +236,24 @@ public sealed class DockerService : IDockerService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(containerId);
 
-        ContainerStatsResponse stats = await ReadStatsAsync(containerId, cancellationToken);
-
-        return new DockerContainerStats
+        try
         {
-            CpuPercentage = CalculateCpuPercentage(stats),
-            MemoryBytes = (long)(stats.MemoryStats?.Usage ?? 0)
-        };
+            ContainerStatsResponse stats = await ReadStatsAsync(containerId, cancellationToken);
+
+            return new DockerContainerStats
+            {
+                CpuPercentage = CalculateCpuPercentage(stats),
+                MemoryBytes = (long)(stats.MemoryStats?.Usage ?? 0)
+            };
+        }
+        catch (DockerContainerNotFoundException ex)
+        {
+            throw new KeyNotFoundException($"Container '{containerId}' was not found.", ex);
+        }
+        catch (DockerApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            throw new KeyNotFoundException($"Container '{containerId}' was not found.", ex);
+        }
     }
 
     public async Task<string> GetContainerLogsAsync(string containerId, CancellationToken cancellationToken = default)
@@ -256,14 +267,25 @@ public sealed class DockerService : IDockerService
             Tail = "100"
         };
 
-        MultiplexedStream stream = await _dockerClient.Containers.GetContainerLogsAsync(
-            containerId,
-            false,
-            logsParameters,
-            cancellationToken);
+        try
+        {
+            MultiplexedStream stream = await _dockerClient.Containers.GetContainerLogsAsync(
+                containerId,
+                false,
+                logsParameters,
+                cancellationToken);
 
-        (string stdout, string stderr) = await stream.ReadOutputToEndAsync(cancellationToken);
-        return string.IsNullOrEmpty(stderr) ? stdout : $"{stdout}\n{stderr}";
+            (string stdout, string stderr) = await stream.ReadOutputToEndAsync(cancellationToken);
+            return string.IsNullOrEmpty(stderr) ? stdout : $"{stdout}\n{stderr}";
+        }
+        catch (DockerContainerNotFoundException ex)
+        {
+            throw new KeyNotFoundException($"Container '{containerId}' was not found.", ex);
+        }
+        catch (DockerApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            throw new KeyNotFoundException($"Container '{containerId}' was not found.", ex);
+        }
     }
 
     public async Task<string> ExecuteCommandAsync(string containerId, string command, CancellationToken cancellationToken = default)

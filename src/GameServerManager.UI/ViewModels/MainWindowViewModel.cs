@@ -10,24 +10,66 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GameServerManager.Application.Models;
+using GameServerManager.UI.Models;
+using GameServerManager.UI.Services;
 
 namespace GameServerManager.UI.ViewModels;
 
 public partial class MainWindowViewModel : ViewModelBase
 {
-    private static readonly HttpClient _httpClient = new()
+    private readonly HttpClient _httpClient;
+    private readonly ApiClient _api;
+
+    [ObservableProperty]
+    private string _currentUser = "Гость";
+
+    [ObservableProperty]
+    private string _currentRole = string.Empty;
+
+    [ObservableProperty]
+    private string _serverMode = string.Empty;
+
+    [ObservableProperty]
+    private bool _isDemoMode;
+
+    [ObservableProperty]
+    private string _serverAddress = string.Empty;
+
+    /// <summary>Шаблоны игровых серверов для быстрого создания.</summary>
+    public IReadOnlyList<GameTemplate> Templates { get; } =
+    [
+        new("Minecraft Java", "itzg/minecraft-server:latest", 25565, "Java Edition, автозагрузка модов и плагинов"),
+        new("Counter-Strike 2", "cm2network/cs2:latest", 27015, "Публичный сервер CS2"),
+        new("Terraria", "ryshe/terraria:latest", 7777, "Terraria-сервер для игры с друзьями"),
+        new("Valheim", "lloesche/valheim-server:latest", 2456, "Кооперативный мир Valheim")
+    ];
+
+    [ObservableProperty]
+    private GameTemplate? _selectedTemplate;
+
+    partial void OnSelectedTemplateChanged(GameTemplate? value)
     {
-        BaseAddress = new Uri("http://localhost:5056/")
-    };
+        if (value is null)
+        {
+            return;
+        }
+
+        ImageName = value.Image;
+        Port = value.Port.ToString();
+        if (string.IsNullOrWhiteSpace(ContainerName))
+        {
+            ContainerName = value.Name.Split(' ')[0].ToLowerInvariant();
+        }
+    }
 
     [ObservableProperty]
-    private string _imageName = "nginx:alpine";
+    private string _imageName = "itzg/minecraft-server:latest";
 
     [ObservableProperty]
-    private string _containerName = string.Empty;
+    private string _containerName = "minecraft";
 
     [ObservableProperty]
-    private string _port = "8080";
+    private string _port = "25565";
 
     [ObservableProperty]
     private string _statusMessage = "Готов к работе.";
@@ -66,10 +108,45 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private CancellationTokenSource? _liveStatsCts;
 
-    // Единственный конструктор для автоматической загрузки списка контейнеров при запуске
-    public MainWindowViewModel()
+    // Конструктор без параметров нужен дизайнеру Avalonia.
+    public MainWindowViewModel() : this(new ApiClient())
     {
+    }
+
+    public MainWindowViewModel(ApiClient api, LoginResponse? login = null)
+    {
+        _api = api;
+        _httpClient = api.Http;
+        ServerAddress = api.BaseUrl ?? "http://localhost:5056";
+
+        // По умолчанию подставляем Valheim: его порт 2456 свободен
+        // в демо-наборе, поэтому кнопка «Создать» сразу показывает успешный сценарий.
+        ContainerName = string.Empty;
+        SelectedTemplate = Templates[3];
+
+        if (login is not null)
+        {
+            CurrentUser = login.DisplayName;
+            CurrentRole = login.Role;
+            _ = LoadServerStatusAsync();
+        }
+
         _ = LoadContainersAsync();
+    }
+
+    private async Task LoadServerStatusAsync()
+    {
+        try
+        {
+            SystemStatus? status = await _api.GetStatusAsync();
+            bool isDemo = status?.Mode.Equals("Demo", StringComparison.OrdinalIgnoreCase) == true;
+            IsDemoMode = isDemo;
+            ServerMode = isDemo ? "Демо" : "Docker";
+        }
+        catch
+        {
+            ServerMode = "offline";
+        }
     }
 
     private bool IsContainerSelected() => SelectedContainer is not null;

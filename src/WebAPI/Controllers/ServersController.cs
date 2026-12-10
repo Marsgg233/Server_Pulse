@@ -1,9 +1,11 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using GameServerManager.Application.Interfaces;
 using GameServerManager.Application.Models;
 
 namespace GameServerManager.WebAPI.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/servers")]
 public sealed class ServersController : ControllerBase
@@ -34,6 +36,9 @@ public sealed class ServersController : ControllerBase
     {
         if (string.IsNullOrWhiteSpace(request.ImageName))
             return BadRequest("Image name is required.");
+
+        if (request.Port is < 1 or > 65535)
+            return BadRequest("Порт должен быть в диапазоне 1–65535.");
 
         try
         {
@@ -91,6 +96,7 @@ public sealed class ServersController : ControllerBase
         }
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpDelete("{id}")]
     public async Task<IActionResult> RemoveContainer(string id, CancellationToken cancellationToken)
     {
@@ -109,6 +115,7 @@ public sealed class ServersController : ControllerBase
         }
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPost("prune")]
     public async Task<IActionResult> PruneContainers(CancellationToken cancellationToken)
     {
@@ -200,6 +207,7 @@ public sealed class ServersController : ControllerBase
         }
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpDelete("images/{id}")]
     public async Task<IActionResult> RemoveImage(string id, CancellationToken cancellationToken)
     {

@@ -22,6 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Application\GameServerManager.Application.csproj" />
     <ProjectReference Include="..\..\src\GameServerManager.UI\GameServerManager.UI.csproj" />
+    <ProjectReference Include="..\..\src\Infrastructure\GameServerManager.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>
