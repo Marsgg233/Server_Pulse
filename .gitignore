@@ -1,0 +1,10 @@
+bin/
+obj/
+.vs/
+publish/
+*.user
+*.suo
+serverpulse.db
+serverpulse.db-shm
+serverpulse.db-wal
+tools/
