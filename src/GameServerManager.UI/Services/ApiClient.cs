@@ -118,6 +118,11 @@ public sealed class ApiClient
         HttpResponseMessage response,
         CancellationToken cancellationToken)
     {
+        if ((int)response.StatusCode == 429)
+        {
+            return "Слишком много попыток входа. Подождите минуту и попробуйте снова.";
+        }
+
         string body = await response.Content.ReadAsStringAsync(cancellationToken);
 
         if (string.IsNullOrWhiteSpace(body))
