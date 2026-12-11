@@ -13,6 +13,8 @@ public interface IDockerService
         string imageName,
         string? containerName = null,
         int? hostPort = null,
+        bool isUdp = false,
+        IEnumerable<string>? environmentVariables = null,
         CancellationToken cancellationToken = default);
 
     Task StartExistingContainerAsync(string containerId, CancellationToken cancellationToken = default);

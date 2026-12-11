@@ -10,19 +10,39 @@ namespace GameServerManager.UI.Services;
 
 public sealed class ApiClient
 {
-    public HttpClient Http { get; private set; } = new()
-    {
-        BaseAddress = new Uri("http://localhost:5056/"),
-        Timeout = TimeSpan.FromSeconds(30)
-    };
+    // Pull Docker-образа может занимать несколько минут; 30 секунд недостаточно.
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromMinutes(10);
+
+    public HttpClient Http { get; private set; } = CreateHttp("http://localhost:5056", null);
 
     public string? BaseUrl { get; private set; }
 
-    public async Task<LoginResponse> LoginAsync(
+    public string? Token { get; private set; }
+
+    public Task<LoginResponse> LoginAsync(
         string serverUrl,
         string username,
         string password,
         CancellationToken cancellationToken = default)
+    {
+        return AuthenticateAsync("api/auth/login", serverUrl, username, password, cancellationToken);
+    }
+
+    public Task<LoginResponse> RegisterAsync(
+        string serverUrl,
+        string username,
+        string password,
+        CancellationToken cancellationToken = default)
+    {
+        return AuthenticateAsync("api/auth/register", serverUrl, username, password, cancellationToken);
+    }
+
+    private async Task<LoginResponse> AuthenticateAsync(
+        string endpoint,
+        string serverUrl,
+        string username,
+        string password,
+        CancellationToken cancellationToken)
     {
         string normalized = NormalizeUrl(serverUrl);
         using var probe = new HttpClient
@@ -54,7 +74,7 @@ public sealed class ApiClient
         }
 
         HttpResponseMessage response = await probe.PostAsJsonAsync(
-            "api/auth/login",
+            endpoint,
             new { username, password },
             cancellationToken);
 
@@ -71,13 +91,67 @@ public sealed class ApiClient
         }
 
         BaseUrl = normalized;
-        Http = new HttpClient
-        {
-            BaseAddress = new Uri(normalized + "/"),
-            Timeout = TimeSpan.FromSeconds(30)
-        };
-        Http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.Token);
+        Token = login.Token;
+        Http = CreateHttp(normalized, login.Token);
         return login;
+    }
+
+    public void RestoreSession(string serverUrl, string token)
+    {
+        string normalized = NormalizeUrl(serverUrl);
+        BaseUrl = normalized;
+        Token = token;
+        Http = CreateHttp(normalized, token);
+    }
+
+    public void ClearSession()
+    {
+        BaseUrl = null;
+        Token = null;
+        Http = CreateHttp("http://localhost:5056", null);
+    }
+
+    public async Task<SessionUser?> GetCurrentUserAsync(CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(BaseUrl) || string.IsNullOrWhiteSpace(Token))
+        {
+            return null;
+        }
+
+        using var probe = CreateHttp(BaseUrl, Token);
+        probe.Timeout = TimeSpan.FromSeconds(12);
+
+        try
+        {
+            using HttpResponseMessage response = await probe.GetAsync("api/auth/me", cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            return await response.Content.ReadFromJsonAsync<SessionUser>(cancellationToken);
+        }
+        catch
+        {
+            // Недоступный сервер или истёкший токен: клиент покажет обычный вход.
+            return null;
+        }
+    }
+
+    private static HttpClient CreateHttp(string baseUrl, string? token)
+    {
+        var client = new HttpClient
+        {
+            BaseAddress = new Uri(baseUrl.TrimEnd('/') + "/"),
+            Timeout = RequestTimeout
+        };
+
+        if (!string.IsNullOrWhiteSpace(token))
+        {
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        return client;
     }
 
     private static string NormalizeUrl(string serverUrl)
@@ -111,7 +185,7 @@ public sealed class ApiClient
     {
         if ((int)response.StatusCode == 429)
         {
-            return "Слишком много попыток входа. Подождите минуту и попробуйте снова.";
+            return "Слишком много попыток. Подождите минуту и попробуйте снова.";
         }
 
         string body = await response.Content.ReadAsStringAsync(cancellationToken);
@@ -130,6 +204,11 @@ public sealed class ApiClient
             {
                 return message.GetString() ?? body;
             }
+
+            if (document.RootElement.TryGetProperty("error", out JsonElement error))
+            {
+                return error.GetString() ?? body;
+            }
         }
         catch (JsonException)
         {
@@ -146,6 +225,11 @@ public sealed record LoginResponse(
     string DisplayName,
     string Role,
     DateTime ExpiresAt);
+
+public sealed record SessionUser(
+    string Username,
+    string DisplayName,
+    string Role);
 
 public sealed record SystemStatus(
     string App,

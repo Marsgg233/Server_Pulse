@@ -1,6 +1,11 @@
+using System.Collections.Generic;
+
 namespace GameServerManager.UI.Models;
 
-/// <summary>
-/// Готовый шаблон игрового сервера: заполняет образ и порт одним кликом.
-/// </summary>
-public sealed record GameTemplate(string Name, string Image, int Port, string Description);
+public sealed record GameTemplate(
+    string Name,
+    string Image,
+    int Port,
+    string Description,
+    bool IsUdp = false,
+    Dictionary<string, string>? DefaultEnv = null);

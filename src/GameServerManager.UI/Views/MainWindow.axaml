@@ -31,7 +31,25 @@
                                FontSize="13"
                                Foreground="{DynamicResource SecondaryTextColor}"
                                HorizontalAlignment="Center"
-                               Margin="0,0,0,12"/>
+                               Margin="0,0,0,6"/>
+
+                    <StackPanel Orientation="Horizontal" Spacing="20" HorizontalAlignment="Center">
+                        <RadioButton GroupName="AuthMode"
+                                     Content="Вход"
+                                     Command="{Binding Login.ShowLoginCommand}"
+                                     IsChecked="{Binding Login.IsLoginMode}"/>
+                        <RadioButton GroupName="AuthMode"
+                                     Content="Регистрация"
+                                     Command="{Binding Login.ShowRegisterCommand}"
+                                     IsChecked="{Binding Login.IsRegisterMode}"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding Login.ModeHint}"
+                               FontSize="11"
+                               Foreground="{DynamicResource SecondaryTextColor}"
+                               HorizontalAlignment="Center"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               Margin="0,0,0,8"/>
 
                     <TextBlock Text="Адрес сервера" FontSize="12" Foreground="{DynamicResource SecondaryTextColor}"/>
                     <TextBox Text="{Binding Login.ServerUrl}"
@@ -43,12 +61,17 @@
                                TextWrapping="Wrap"/>
 
                     <TextBlock Text="Логин" FontSize="12" Foreground="{DynamicResource SecondaryTextColor}" Margin="0,6,0,0"/>
-                    <TextBox Text="{Binding Login.Username}" PlaceholderText="admin"/>
+                    <TextBox Text="{Binding Login.Username}" PlaceholderText="Логин / Name"/>
 
                     <TextBlock Text="Пароль" FontSize="12" Foreground="{DynamicResource SecondaryTextColor}"/>
                     <TextBox Text="{Binding Login.Password}"
                              PasswordChar="●"
+                             PlaceholderText="Пароль / Password"
                              KeyDown="Password_KeyDown"/>
+
+                    <CheckBox Content="Запомнить меня"
+                              IsChecked="{Binding Login.RememberMe}"
+                              Margin="0,4,0,0"/>
 
                     <TextBlock Text="{Binding Login.ErrorMessage}"
                                IsVisible="{Binding Login.HasError}"
@@ -56,8 +79,8 @@
                                FontSize="12"
                                TextWrapping="Wrap"/>
 
-                    <Button Content="Войти"
-                            Command="{Binding Login.LoginCommand}"
+                    <Button Content="{Binding Login.SubmitText}"
+                            Command="{Binding Login.SubmitCommand}"
                             IsEnabled="{Binding !Login.IsBusy}"
                             Classes="primary"
                             HorizontalAlignment="Stretch"
@@ -132,13 +155,13 @@
                                 </DataTemplate>
                             </dg:DataGridTemplateColumn.CellTemplate>
                         </dg:DataGridTemplateColumn>
-                        <dg:DataGridTemplateColumn Header="Действия" Width="Auto">
+                        <dg:DataGridTemplateColumn Header="Действия" Width="320" MinWidth="300">
                             <dg:DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <StackPanel Orientation="Horizontal" Margin="5,0">
-                                        <Button Content="Запустить" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).StartExistingCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsStopped}" Margin="2,0" Classes="action-start" />
-                                        <Button Content="Остановить" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).StopServerCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsRunning}" Margin="2,0" Classes="action-stop" />
-                                        <Button Content="Удалить" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RemoveContainerCommand}" CommandParameter="{Binding}" Margin="2,0" Classes="action-delete" />
+                                    <StackPanel Orientation="Horizontal" Margin="4,0" Spacing="4">
+                                        <Button Content="Запустить" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).StartExistingCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsStopped}" Classes="action-start" />
+                                        <Button Content="Остановить" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).StopServerCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsRunning}" Classes="action-stop" />
+                                        <Button Content="Удалить" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RemoveContainerCommand}" CommandParameter="{Binding}" Classes="action-delete" />
                                     </StackPanel>
                                 </DataTemplate>
                             </dg:DataGridTemplateColumn.CellTemplate>
@@ -155,20 +178,21 @@
                             <ComboBox ItemsSource="{Binding Templates}" SelectedItem="{Binding SelectedTemplate}" Width="360">
                                 <ComboBox.ItemTemplate>
                                     <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                                            <TextBlock Text="{Binding Image}" Foreground="{DynamicResource SecondaryTextColor}" FontSize="11"/>
-                                        </StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
                                     </DataTemplate>
                                 </ComboBox.ItemTemplate>
                             </ComboBox>
-                            <TextBlock Text="{Binding SelectedTemplate.Description}" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource SecondaryTextColor}"/>
                         </StackPanel>
                         <Grid ColumnDefinitions="*, *, *, Auto" ColumnSpacing="10">
-                            <TextBox Grid.Column="0" Text="{Binding ImageName}" PlaceholderText="Образ (например, itzg/minecraft-server)"/>
-                            <TextBox Grid.Column="1" Text="{Binding ContainerName}" PlaceholderText="Имя контейнера (необязательно)"/>
+                            <TextBox Grid.Column="0" Text="{Binding ImageName}" PlaceholderText="Образ"/>
+                            <TextBox Grid.Column="1" Text="{Binding ContainerName}" PlaceholderText="Имя контейнера"/>
                             <TextBox Grid.Column="2" Text="{Binding Port}" PlaceholderText="Порт"/>
-                            <Button Grid.Column="3" Content="Создать и запустить" Command="{Binding StartServerCommand}" Classes="primary"/>
+                            <Button Grid.Column="3"
+                                    Content="Создать и запустить"
+                                    Command="{Binding StartServerCommand}"
+                                    IsEnabled="{Binding !IsStartingServer}"
+                                    Classes="primary"
+                                    VerticalAlignment="Stretch"/>
                         </Grid>
                     </StackPanel>
                 </Border>

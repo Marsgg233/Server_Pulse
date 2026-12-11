@@ -37,10 +37,11 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>Шаблоны игровых серверов для быстрого создания.</summary>
     public IReadOnlyList<GameTemplate> Templates { get; } =
     [
-        new("Minecraft Java", "itzg/minecraft-server:latest", 25565, "Java Edition, автозагрузка модов и плагинов"),
-        new("Counter-Strike 2", "cm2network/cs2:latest", 27015, "Публичный сервер CS2"),
-        new("Terraria", "ryshe/terraria:latest", 7777, "Terraria-сервер для игры с друзьями"),
-        new("Valheim", "lloesche/valheim-server:latest", 2456, "Кооперативный мир Valheim")
+        new("Без шаблона (Свой образ)", "", 0, "Произвольный Docker образ", false, null),
+        new("Minecraft Java", "itzg/minecraft-server:latest", 25565, "Java Edition, автозагрузка модов и плагинов", false, new() { ["EULA"] = "TRUE" }),
+        new("Counter-Strike 2", "cm2network/cs2:latest", 27015, "Публичный сервер CS2", true, new() { ["SRCDS_TOKEN"] = "", ["GAME_PORT"] = "27015" }),
+        new("Terraria", "ryshe/terraria:latest", 7777, "Terraria-сервер для игры с друзьями", true, new() { ["WORLD_FILENAME"] = "world.wld" }),
+        new("Valheim", "lloesche/valheim-server:latest", 2456, "Кооперативный мир Valheim", true, new() { ["SERVER_NAME"] = "ServerPulse Valheim", ["WORLD_NAME"] = "Dedicated" })
     ];
 
     [ObservableProperty]
@@ -53,8 +54,16 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        if (string.IsNullOrEmpty(value.Image))
+        {
+            ImageName = string.Empty;
+            Port = string.Empty;
+            ContainerName = string.Empty;
+            return;
+        }
+
         ImageName = value.Image;
-        Port = value.Port.ToString();
+        Port = value.Port > 0 ? value.Port.ToString() : string.Empty;
         if (string.IsNullOrWhiteSpace(ContainerName))
         {
             ContainerName = value.Name.Split(' ')[0].ToLowerInvariant();
@@ -62,16 +71,19 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     [ObservableProperty]
-    private string _imageName = "itzg/minecraft-server:latest";
+    private string _imageName = string.Empty;
 
     [ObservableProperty]
-    private string _containerName = "minecraft";
+    private string _containerName = string.Empty;
 
     [ObservableProperty]
-    private string _port = "25565";
+    private string _port = string.Empty;
 
     [ObservableProperty]
     private string _statusMessage = "Готов к работе.";
+
+    [ObservableProperty]
+    private bool _isStartingServer;
 
     [ObservableProperty]
     private string _containerId = string.Empty;
@@ -115,7 +127,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Login = new LoginViewModel(api, ApplyLogin);
 
         // Шаблон по умолчанию; порт и образ подставляются из шаблона.
-        SelectedTemplate = Templates[0];
+        SelectedTemplate = Templates[1];
 
         if (login is not null)
         {
@@ -138,8 +150,14 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void Logout()
     {
+        SessionStore.Clear();
+        _api.ClearSession();
+
         IsAuthenticated = false;
         Login.Password = string.Empty;
+        Login.Username = string.Empty;
+        Login.RememberMe = false;
+        Login.IsRegisterMode = false;
         Login.ErrorMessage = string.Empty;
         CurrentUser = "Гость";
         CurrentRole = string.Empty;
@@ -154,6 +172,54 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     private bool IsContainerSelected() => SelectedContainer is not null;
+
+    public async Task RestoreSessionAsync()
+    {
+        SavedSession? session = SessionStore.Load();
+        if (session is null ||
+            string.IsNullOrWhiteSpace(session.Token) ||
+            string.IsNullOrWhiteSpace(session.ServerUrl))
+        {
+            return;
+        }
+
+        if (session.ExpiresAt != default &&
+            session.ExpiresAt.ToUniversalTime() <= DateTime.UtcNow)
+        {
+            SessionStore.Clear();
+            return;
+        }
+
+        Login.ServerUrl = session.ServerUrl;
+        Login.Username = session.Username;
+        Login.RememberMe = true;
+
+        try
+        {
+            _api.RestoreSession(session.ServerUrl, session.Token);
+            SessionUser? user = await _api.GetCurrentUserAsync();
+            if (user is null)
+            {
+                SessionStore.Clear();
+                _api.ClearSession();
+                Login.RememberMe = false;
+                return;
+            }
+
+            ApplyLogin(new LoginResponse(
+                session.Token,
+                user.Username,
+                user.DisplayName,
+                user.Role,
+                session.ExpiresAt));
+        }
+        catch
+        {
+            SessionStore.Clear();
+            _api.ClearSession();
+            Login.RememberMe = false;
+        }
+    }
 
     [ObservableProperty]
     private bool _isContainersViewActive = true;
@@ -565,9 +631,15 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private async Task StartServerAsync()
     {
+        if (IsStartingServer)
+        {
+            return;
+        }
+
         try
         {
-            StatusMessage = "Запуск контейнера...";
+            IsStartingServer = true;
+            StatusMessage = "Загрузка образа и запуск... Это может занять несколько минут.";
 
             if (!int.TryParse(Port, out int portNumber))
             {
@@ -575,11 +647,22 @@ public partial class MainWindowViewModel : ViewModelBase
                 return;
             }
 
+            List<string> envList = new List<string>();
+            if (SelectedTemplate?.DefaultEnv is not null)
+            {
+                foreach (KeyValuePair<string, string> kv in SelectedTemplate.DefaultEnv)
+                {
+                    envList.Add($"{kv.Key}={kv.Value}");
+                }
+            }
+
             Dictionary<string, object?> requestData = new Dictionary<string, object?>
             {
                 { "imageName", ImageName },
                 { "containerName", string.IsNullOrWhiteSpace(ContainerName) ? null : ContainerName },
-                { "port", portNumber }
+                { "port", portNumber },
+                { "isUdp", SelectedTemplate?.IsUdp ?? false },
+                { "environmentVariables", envList }
             };
 
             HttpResponseMessage response = await _httpClient.PostAsJsonAsync("api/servers/start", requestData);
@@ -589,7 +672,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 JsonElement result = await response.Content.ReadFromJsonAsync<JsonElement>();
                 string? id = result.GetProperty("id").GetString();
                 ContainerId = id ?? string.Empty;
-                StatusMessage = $"Успешно запущен!\nID: {ContainerId}";
+                StatusMessage = $"Контейнер запущен. ID: {ContainerId}";
 
                 await LoadContainersAsync();
             }
@@ -599,9 +682,17 @@ public partial class MainWindowViewModel : ViewModelBase
                 StatusMessage = $"Ошибка запуска: {response.StatusCode}\n{error}";
             }
         }
+        catch (TaskCanceledException)
+        {
+            StatusMessage = "Создание контейнера не завершилось за 10 минут. Проверьте Docker и лог сервера.";
+        }
         catch (Exception ex)
         {
             StatusMessage = $"Ошибка подключения к бэкенду: {ex.Message}";
+        }
+        finally
+        {
+            IsStartingServer = false;
         }
     }
 

@@ -1,3 +1,4 @@
+using System;
 using Docker.DotNet;
 using GameServerManager.Application.Interfaces;
 using GameServerManager.Infrastructure.Services;
@@ -16,7 +17,12 @@ public static class DependencyInjection
                 ? new Uri("npipe://./pipe/docker_engine")
                 : new Uri("unix:///var/run/docker.sock");
 
-            DockerClientConfiguration clientConfig = new DockerClientConfiguration(endpointUri);
+            DockerClientConfiguration clientConfig = new(
+                endpointUri,
+                credentials: null,
+                defaultTimeout: TimeSpan.FromMinutes(15),
+                namedPipeConnectTimeout: TimeSpan.FromSeconds(10),
+                defaultHttpRequestHeaders: null);
             return clientConfig.CreateClient();
         });
         services.AddSingleton<IDockerService, DockerService>();

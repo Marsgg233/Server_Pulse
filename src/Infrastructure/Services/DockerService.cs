@@ -47,6 +47,8 @@ public sealed class DockerService : IDockerService
         string imageName,
         string? containerName = null,
         int? hostPort = null,
+        bool isUdp = false,
+        IEnumerable<string>? environmentVariables = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(imageName);
@@ -70,17 +72,42 @@ public sealed class DockerService : IDockerService
             }
         }
 
-        await PullImageAsync(imageName, cancellationToken);
+        bool existsLocally = await ImageExistsLocallyAsync(imageName, cancellationToken);
+        if (!existsLocally)
+        {
+            try
+            {
+                await PullImageAsync(imageName, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException($"Образ '{imageName}' не найден локально и не удалось загрузить из Docker Hub: {ex.Message}", ex);
+            }
+        }
+
+        List<string> envs = new List<string>();
+        if (environmentVariables is not null)
+        {
+            envs.AddRange(environmentVariables);
+        }
+
+        if (imageName.Contains("minecraft", StringComparison.OrdinalIgnoreCase) &&
+            !envs.Any(e => e.StartsWith("EULA=", StringComparison.OrdinalIgnoreCase)))
+        {
+            envs.Add("EULA=TRUE");
+        }
 
         CreateContainerParameters createParameters = new CreateContainerParameters
         {
             Image = imageName,
-            Name = containerName
+            Name = containerName,
+            Env = envs
         };
 
         if (hostPort is int portConfig)
         {
-            string portKey = $"{portConfig}/tcp";
+            string protocol = isUdp ? "udp" : "tcp";
+            string portKey = $"{portConfig}/{protocol}";
             createParameters.ExposedPorts = new Dictionary<string, EmptyStruct>
             {
                 [portKey] = default
@@ -115,6 +142,26 @@ public sealed class DockerService : IDockerService
         if (!started)
         {
             throw new InvalidOperationException($"Failed to start container '{created.ID}'.");
+        }
+
+        ContainerInspectResponse inspect = await _dockerClient.Containers.InspectContainerAsync(created.ID, cancellationToken);
+        if (!inspect.State.Running)
+        {
+            string logs = string.Empty;
+            try
+            {
+                logs = await GetContainerLogsAsync(created.ID, cancellationToken);
+            }
+            catch
+            {
+                // ignore
+            }
+
+            string reason = !string.IsNullOrWhiteSpace(logs)
+                ? logs
+                : (inspect.State.Error ?? $"ExitCode: {inspect.State.ExitCode}, FinishedAt: {inspect.State.FinishedAt}");
+
+            throw new InvalidOperationException($"Контейнер '{containerName ?? created.ID}' завершил работу сразу после запуска (статус: {inspect.State.Status}). Причина / Логи:\n{reason}");
         }
 
         return created.ID;
@@ -350,6 +397,39 @@ public sealed class DockerService : IDockerService
             authConfig: null,
             new Progress<JSONMessage>(),
             cancellationToken);
+    }
+
+    private async Task<bool> ImageExistsLocallyAsync(string imageName, CancellationToken cancellationToken)
+    {
+        try
+        {
+            IList<ImagesListResponse> images = await _dockerClient.Images.ListImagesAsync(new ImagesListParameters { All = true }, cancellationToken);
+            (string name, string tag) = SplitImageName(imageName);
+
+            foreach (ImagesListResponse img in images)
+            {
+                if (img.RepoTags is not null)
+                {
+                    foreach (string tagStr in img.RepoTags)
+                    {
+                        if (tagStr.Equals(imageName, StringComparison.OrdinalIgnoreCase) ||
+                            tagStr.Equals($"{name}:{tag}", StringComparison.OrdinalIgnoreCase))
+                        {
+                            return true;
+                        }
+                    }
+                }
+                if (!string.IsNullOrEmpty(img.ID) && img.ID.Contains(imageName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+        }
+        catch
+        {
+            // ignore
+        }
+        return false;
     }
 
     private async Task<ContainerStatsResponse> ReadStatsAsync(string containerId, CancellationToken cancellationToken)

@@ -55,6 +55,71 @@ public sealed class AuthController : ControllerBase
             expiresAt));
     }
 
+    [HttpPost("register")]
+    [AllowAnonymous]
+    [EnableRateLimiting("login")]
+    public async Task<IActionResult> Register([FromBody] RegisterRequest request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
+        {
+            return BadRequest(new { message = "Укажите логин и пароль." });
+        }
+
+        string username = request.Username.Trim().ToLowerInvariant();
+        if (username.Length < 3 || username.Length > 64)
+        {
+            return BadRequest(new { message = "Логин должен содержать от 3 до 64 символов." });
+        }
+
+        if (request.Password.Length < 6 || request.Password.Length > 128)
+        {
+            return BadRequest(new { message = "Пароль должен содержать от 6 до 128 символов." });
+        }
+
+        if (await _db.Users.AnyAsync(x => x.Username == username, cancellationToken))
+        {
+            return Conflict(new { message = "Этот логин уже занят." });
+        }
+
+        string displayName = string.IsNullOrWhiteSpace(request.DisplayName)
+            ? request.Username.Trim()
+            : request.DisplayName.Trim();
+
+        if (displayName.Length > 128)
+        {
+            displayName = displayName[..128];
+        }
+
+        var user = new User
+        {
+            Username = username,
+            DisplayName = displayName,
+            PasswordHash = PasswordHasher.Hash(request.Password),
+            Role = "Operator"
+        };
+
+        _db.Users.Add(user);
+
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            return Conflict(new { message = "Этот логин уже занят." });
+        }
+
+        DateTime expiresAt = DateTime.UtcNow.AddMinutes(GetExpiryMinutes());
+        string token = CreateToken(user, expiresAt);
+
+        return Ok(new LoginResponse(
+            token,
+            user.Username,
+            user.DisplayName,
+            user.Role,
+            expiresAt));
+    }
+
     [HttpGet("me")]
     [Authorize]
     public async Task<IActionResult> Me(CancellationToken cancellationToken)
@@ -115,6 +180,8 @@ public sealed class AuthController : ControllerBase
 }
 
 public sealed record LoginRequest(string Username, string Password);
+
+public sealed record RegisterRequest(string Username, string Password, string? DisplayName);
 
 public sealed record LoginResponse(
     string Token,

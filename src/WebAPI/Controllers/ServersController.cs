@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using GameServerManager.Application.Interfaces;
 using GameServerManager.Application.Models;
+using Docker.DotNet;
 
 namespace GameServerManager.WebAPI.Controllers;
 
@@ -25,9 +26,17 @@ public sealed class ServersController : ControllerBase
             IEnumerable<ContainerModel> containers = await _dockerService.GetContainersAsync(cancellationToken);
             return Ok(containers);
         }
+        catch (DockerApiException ex)
+        {
+            return BadRequest(ex.Message);
+        }
         catch (TimeoutException ex)
         {
             return StatusCode(StatusCodes.Status504GatewayTimeout, new { error = "Docker operation timed out.", details = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ex.Message);
         }
     }
 
@@ -46,6 +55,8 @@ public sealed class ServersController : ControllerBase
                 request.ImageName,
                 request.ContainerName,
                 request.Port,
+                request.IsUdp,
+                request.EnvironmentVariables,
                 cancellationToken);
 
             return Ok(new { id = containerId });
@@ -54,9 +65,17 @@ public sealed class ServersController : ControllerBase
         {
             return BadRequest(ex.Message);
         }
+        catch (DockerApiException ex)
+        {
+            return BadRequest(ex.Message);
+        }
         catch (TimeoutException ex)
         {
             return StatusCode(StatusCodes.Status504GatewayTimeout, new { error = "Docker operation timed out.", details = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ex.Message);
         }
     }
 
@@ -72,9 +91,17 @@ public sealed class ServersController : ControllerBase
         {
             return NotFound(ex.Message);
         }
+        catch (DockerApiException ex)
+        {
+            return BadRequest(ex.Message);
+        }
         catch (TimeoutException ex)
         {
             return StatusCode(StatusCodes.Status504GatewayTimeout, new { error = "Docker operation timed out.", details = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ex.Message);
         }
     }
 
@@ -90,9 +117,17 @@ public sealed class ServersController : ControllerBase
         {
             return NotFound(ex.Message);
         }
+        catch (DockerApiException ex)
+        {
+            return BadRequest(ex.Message);
+        }
         catch (TimeoutException ex)
         {
             return StatusCode(StatusCodes.Status504GatewayTimeout, new { error = "Docker operation timed out.", details = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ex.Message);
         }
     }
 
@@ -109,9 +144,17 @@ public sealed class ServersController : ControllerBase
         {
             return NotFound(ex.Message);
         }
+        catch (DockerApiException ex)
+        {
+            return BadRequest(ex.Message);
+        }
         catch (TimeoutException ex)
         {
             return StatusCode(StatusCodes.Status504GatewayTimeout, new { error = "Docker operation timed out.", details = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ex.Message);
         }
     }
 
@@ -124,9 +167,17 @@ public sealed class ServersController : ControllerBase
             await _dockerService.PruneContainersAsync(cancellationToken);
             return Ok();
         }
+        catch (DockerApiException ex)
+        {
+            return BadRequest(ex.Message);
+        }
         catch (TimeoutException ex)
         {
             return StatusCode(StatusCodes.Status504GatewayTimeout, new { error = "Docker operation timed out.", details = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ex.Message);
         }
     }
 
@@ -142,9 +193,17 @@ public sealed class ServersController : ControllerBase
         {
             return NotFound(ex.Message);
         }
+        catch (DockerApiException ex)
+        {
+            return BadRequest(ex.Message);
+        }
         catch (TimeoutException ex)
         {
             return StatusCode(StatusCodes.Status504GatewayTimeout, new { error = "Docker operation timed out.", details = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ex.Message);
         }
     }
 
@@ -160,9 +219,17 @@ public sealed class ServersController : ControllerBase
         {
             return NotFound(ex.Message);
         }
+        catch (DockerApiException ex)
+        {
+            return BadRequest(ex.Message);
+        }
         catch (TimeoutException ex)
         {
             return StatusCode(StatusCodes.Status504GatewayTimeout, new { error = "Docker operation timed out.", details = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ex.Message);
         }
     }
 
@@ -187,9 +254,17 @@ public sealed class ServersController : ControllerBase
         {
             return BadRequest(ex.Message);
         }
+        catch (DockerApiException ex)
+        {
+            return BadRequest(ex.Message);
+        }
         catch (TimeoutException ex)
         {
             return StatusCode(StatusCodes.Status504GatewayTimeout, new { error = "Docker operation timed out.", details = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ex.Message);
         }
     }
 
@@ -201,9 +276,17 @@ public sealed class ServersController : ControllerBase
             IEnumerable<ImageModel> images = await _dockerService.GetImagesAsync(cancellationToken);
             return Ok(images);
         }
+        catch (DockerApiException ex)
+        {
+            return BadRequest(ex.Message);
+        }
         catch (TimeoutException ex)
         {
             return StatusCode(StatusCodes.Status504GatewayTimeout, new { error = "Docker operation timed out.", details = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ex.Message);
         }
     }
 
@@ -236,6 +319,8 @@ public sealed class StartContainerRequest
     public string ImageName { get; init; } = string.Empty;
     public string? ContainerName { get; init; }
     public int? Port { get; init; }
+    public bool IsUdp { get; init; }
+    public List<string>? EnvironmentVariables { get; init; }
 }
 
 public sealed class ExecuteCommandRequest

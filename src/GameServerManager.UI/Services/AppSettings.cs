@@ -6,16 +6,16 @@ namespace GameServerManager.UI.Services;
 
 /// <summary>
 /// Локальные настройки клиента: последний адрес сервера.
-/// Хранятся в %APPDATA%\ServerPulse\settings.json, чтобы на защите
-/// не вводить IP заново после каждого перезапуска.
+/// Хранятся в %LOCALAPPDATA%\ServerPulse\config рядом с сохранённой сессией.
 /// </summary>
 public sealed class AppSettings
 {
     public string? LastServerUrl { get; set; }
 
     private static string SettingsDirectory => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "ServerPulse");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "ServerPulse",
+        "config");
 
     private static string SettingsPath => Path.Combine(SettingsDirectory, "settings.json");
 

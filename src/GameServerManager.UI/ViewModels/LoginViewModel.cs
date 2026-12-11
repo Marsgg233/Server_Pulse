@@ -21,6 +21,12 @@ public partial class LoginViewModel : ViewModelBase
     private string _password = string.Empty;
 
     [ObservableProperty]
+    private bool _rememberMe;
+
+    [ObservableProperty]
+    private bool _isRegisterMode;
+
+    [ObservableProperty]
     private string _errorMessage = string.Empty;
 
     [ObservableProperty]
@@ -40,13 +46,51 @@ public partial class LoginViewModel : ViewModelBase
 
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
 
+    public bool IsLoginMode
+    {
+        get => !IsRegisterMode;
+        set
+        {
+            if (value)
+            {
+                IsRegisterMode = false;
+            }
+        }
+    }
+
+    public string SubmitText => IsRegisterMode ? "Зарегистрироваться" : "Войти";
+
+    public string ModeHint => IsRegisterMode
+        ? "Новый пользователь получит роль Operator. Логин от 3 символов, пароль от 6."
+        : "Войдите под своей учётной записью ServerPulse.";
+
     partial void OnErrorMessageChanged(string value)
     {
         OnPropertyChanged(nameof(HasError));
     }
 
+    partial void OnIsRegisterModeChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsLoginMode));
+        OnPropertyChanged(nameof(SubmitText));
+        OnPropertyChanged(nameof(ModeHint));
+        ErrorMessage = string.Empty;
+    }
+
     [RelayCommand]
-    private async Task LoginAsync()
+    private void ShowLogin()
+    {
+        IsRegisterMode = false;
+    }
+
+    [RelayCommand]
+    private void ShowRegister()
+    {
+        IsRegisterMode = true;
+    }
+
+    [RelayCommand]
+    private async Task SubmitAsync()
     {
         if (IsBusy)
         {
@@ -61,17 +105,43 @@ public partial class LoginViewModel : ViewModelBase
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(Username) || string.IsNullOrWhiteSpace(Password))
+        string username = Username.Trim();
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(Password))
         {
             ErrorMessage = "Укажите логин и пароль.";
+            return;
+        }
+
+        if (IsRegisterMode && username.Length < 3)
+        {
+            ErrorMessage = "Логин должен содержать минимум 3 символа.";
+            return;
+        }
+
+        if (IsRegisterMode && Password.Length < 6)
+        {
+            ErrorMessage = "Пароль должен содержать минимум 6 символов.";
             return;
         }
 
         IsBusy = true;
         try
         {
-            LoginResponse result = await _api.LoginAsync(ServerUrl, Username.Trim(), Password);
+            LoginResponse result = IsRegisterMode
+                ? await _api.RegisterAsync(ServerUrl, username, Password)
+                : await _api.LoginAsync(ServerUrl, username, Password);
+
             AppSettings.Save(new AppSettings { LastServerUrl = _api.BaseUrl });
+
+            if (RememberMe)
+            {
+                SessionStore.Save(result, _api.BaseUrl ?? ServerUrl);
+            }
+            else
+            {
+                SessionStore.Clear();
+            }
+
             _onSuccess(result);
         }
         catch (Exception ex)

@@ -21,6 +21,7 @@ internal sealed class LauncherContext : IDisposable
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(2) };
     private readonly ProcessJob _job = new();
     private readonly object _logLock = new();
+    private static readonly object LauncherLogLock = new();
 
     private Process? _serverProcess;
     private Process? _clientProcess;
@@ -35,26 +36,57 @@ internal sealed class LauncherContext : IDisposable
         Directory.CreateDirectory(_logDir);
     }
 
-    public async Task<int> RunAsync()
+    /// <summary>Пишет диагностику запуска в %LOCALAPPDATA%\ServerPulse\launcher.log.</summary>
+    internal static void WriteLauncherLog(string message)
     {
         try
         {
+            string dataRoot = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "ServerPulse");
+            Directory.CreateDirectory(dataRoot);
+
+            lock (LauncherLogLock)
+            {
+                File.AppendAllText(
+                    Path.Combine(dataRoot, "launcher.log"),
+                    $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} {message}{Environment.NewLine}");
+            }
+        }
+        catch
+        {
+            // Лог не должен мешать запуску.
+        }
+    }
+
+    public async Task<int> RunAsync()
+    {
+        WriteLauncherLog($"Launcher start. Version={Assembly.GetExecutingAssembly().GetName().Version}, data={_dataRoot}");
+
+        try
+        {
             string appRoot = await EnsurePayloadExtractedAsync();
+            WriteLauncherLog($"Components ready: {appRoot}");
 
             if (await ProbeHealthAsync())
             {
                 _serverOwned = false;
+                WriteLauncherLog("External server already responds on port 5056; keeping it running.");
                 AppendServerLog("SYS", "An already running server was found on port 5056.");
             }
             else
             {
                 StartServer(appRoot);
+                WriteLauncherLog("Server process started; waiting for /health.");
 
                 if (!await WaitForHealthAsync(TimeSpan.FromSeconds(90)))
                 {
+                    WriteLauncherLog("ERROR: server did not respond within 90 seconds.");
                     AppendServerLog("SYS", "ERROR: server did not respond within 90 seconds.");
                     return 1;
                 }
+
+                WriteLauncherLog("Server health check succeeded.");
             }
 
             StartClient(appRoot);
@@ -62,17 +94,21 @@ internal sealed class LauncherContext : IDisposable
             Process client = _clientProcess
                 ?? throw new InvalidOperationException("Не удалось запустить клиент.");
 
+            WriteLauncherLog($"Client process started. PID={client.Id}; waiting for exit.");
             await client.WaitForExitAsync();
+            WriteLauncherLog($"Client exited. ExitCode={client.ExitCode}.");
             AppendServerLog("SYS", $"Client exited with code {client.ExitCode}.");
             return 0;
         }
         catch (Exception ex)
         {
+            WriteLauncherLog("FATAL: " + ex);
             AppendServerLog("SYS", "ERROR: " + ex);
             return 1;
         }
         finally
         {
+            WriteLauncherLog("Stopping launcher-owned processes.");
             StopClient();
             StopServer();
         }
@@ -110,8 +146,9 @@ internal sealed class LauncherContext : IDisposable
             string target = Path.Combine(appRoot, hash);
             string marker = Path.Combine(target, ".ready");
             string serverExe = Path.Combine(target, "server", ServerExeName);
+            string clientExe = Path.Combine(target, "client", ClientExeName);
 
-            if (File.Exists(marker) && File.Exists(serverExe))
+            if (File.Exists(marker) && File.Exists(serverExe) && File.Exists(clientExe))
             {
                 CleanupOldVersions(appRoot, hash);
                 return target;
@@ -186,6 +223,7 @@ internal sealed class LauncherContext : IDisposable
         _serverProcess = process;
         _serverOwned = true;
         AppendServerLog("SYS", $"Server started: {exe}");
+        WriteLauncherLog($"Server started. PID={process.Id}, exe={exe}");
     }
 
     private void StartClient(string appRoot)
@@ -215,6 +253,7 @@ internal sealed class LauncherContext : IDisposable
 
         AssignToJob(process, "client");
         _clientProcess = process;
+        WriteLauncherLog($"Client started. PID={process.Id}, exe={exe}");
     }
 
     private void AssignToJob(Process process, string name)
@@ -313,6 +352,7 @@ internal sealed class LauncherContext : IDisposable
             {
                 _serverProcess.Kill(entireProcessTree: true);
                 _serverProcess.WaitForExit(5000);
+                WriteLauncherLog($"Server stopped. PID={_serverProcess.Id}.");
             }
         }
         catch

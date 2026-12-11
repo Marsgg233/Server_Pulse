@@ -12,13 +12,28 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://GameServerManager.UI/Assets/ServerPulse.ico")));
+        Closing += OnClosing;
+    }
+
+    public bool AllowClose { get; set; }
+
+    private void OnClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (AllowClose)
+        {
+            return;
+        }
+
+        // Крестик скрывает окно в трей, не завершая клиент и сервер.
+        e.Cancel = true;
+        Hide();
     }
 
     private void Password_KeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter && DataContext is MainWindowViewModel vm)
         {
-            vm.Login.LoginCommand.Execute(null);
+            vm.Login.SubmitCommand.Execute(null);
             e.Handled = true;
         }
     }

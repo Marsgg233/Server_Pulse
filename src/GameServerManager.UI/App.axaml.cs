@@ -32,7 +32,10 @@ public partial class App : Avalonia.Application
 
             _mainWindow = window;
             desktop.MainWindow = window;
-            desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
+            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
+            // Если сохранён токен, приложение сразу откроет панель без повторного ввода.
+            _ = viewModel.RestoreSessionAsync();
         }
 
         base.OnFrameworkInitializationCompleted();
@@ -50,6 +53,12 @@ public partial class App : Avalonia.Application
 
     private void TrayExit_Click(object? sender, EventArgs e)
     {
+        // Полное завершение — только через «Выход» в меню трея.
+        if (_mainWindow is not null)
+        {
+            _mainWindow.AllowClose = true;
+        }
+
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.Shutdown();
