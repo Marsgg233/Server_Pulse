@@ -3,6 +3,21 @@
              x:Class="GameServerManager.UI.App"
              RequestedThemeVariant="Default">
 
+    <TrayIcon.Icons>
+        <TrayIcons>
+            <TrayIcon Icon="avares://GameServerManager.UI/Assets/ServerPulse.ico"
+                      ToolTipText="ServerPulse"
+                      Clicked="TrayIcon_Clicked">
+                <TrayIcon.Menu>
+                    <NativeMenu>
+                        <NativeMenuItem Header="Открыть ServerPulse" Click="TrayShow_Click"/>
+                        <NativeMenuItem Header="Выход" Click="TrayExit_Click"/>
+                    </NativeMenu>
+                </TrayIcon.Menu>
+            </TrayIcon>
+        </TrayIcons>
+    </TrayIcon.Icons>
+
     <Application.Styles>
         <FluentTheme />
         <StyleInclude Source="avares://GameServerManager.UI/Styles.axaml"/>

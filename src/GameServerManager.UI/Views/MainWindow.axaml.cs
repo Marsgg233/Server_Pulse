@@ -11,7 +11,16 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://GameServerManager.UI/Assets/ServerPulse.png")));
+        Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://GameServerManager.UI/Assets/ServerPulse.ico")));
+    }
+
+    private void Password_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && DataContext is MainWindowViewModel vm)
+        {
+            vm.Login.LoginCommand.Execute(null);
+            e.Handled = true;
+        }
     }
 
     private async void Terminal_KeyDown(object? sender, KeyEventArgs e)

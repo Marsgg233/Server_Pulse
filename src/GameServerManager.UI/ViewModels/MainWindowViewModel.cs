@@ -17,7 +17,13 @@ namespace GameServerManager.UI.ViewModels;
 
 public partial class MainWindowViewModel : ViewModelBase
 {
-    private readonly HttpClient _httpClient;
+    private readonly ApiClient _api;
+    private HttpClient _httpClient;
+
+    [ObservableProperty]
+    private bool _isAuthenticated;
+
+    public LoginViewModel Login { get; }
 
     [ObservableProperty]
     private string _currentUser = "Гость";
@@ -103,17 +109,48 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public MainWindowViewModel(ApiClient api, LoginResponse? login = null)
     {
+        _api = api;
         _httpClient = api.Http;
         ServerAddress = api.BaseUrl ?? "http://localhost:5056";
+        Login = new LoginViewModel(api, ApplyLogin);
 
         // Шаблон по умолчанию; порт и образ подставляются из шаблона.
         SelectedTemplate = Templates[0];
 
         if (login is not null)
         {
-            CurrentUser = login.DisplayName;
-            CurrentRole = login.Role;
+            ApplyLogin(login);
         }
+    }
+
+    private void ApplyLogin(LoginResponse login)
+    {
+        // ApiClient.LoginAsync заменяет HttpClient на экземпляр с BaseAddress и JWT.
+        _httpClient = _api.Http;
+        ServerAddress = _api.BaseUrl ?? ServerAddress;
+        CurrentUser = login.DisplayName;
+        CurrentRole = login.Role;
+        IsAuthenticated = true;
+        StatusMessage = "Готов к работе.";
+        _ = LoadContainersAsync();
+    }
+
+    [RelayCommand]
+    private void Logout()
+    {
+        IsAuthenticated = false;
+        Login.Password = string.Empty;
+        Login.ErrorMessage = string.Empty;
+        CurrentUser = "Гость";
+        CurrentRole = string.Empty;
+        Containers.Clear();
+        _allContainers.Clear();
+        SelectedContainer = null;
+        SelectedLogContainer = null;
+        SelectedStatsContainer = null;
+        SelectedExecContainer = null;
+        IsLiveStatsEnabled = false;
+        StatusMessage = "Войдите, чтобы продолжить.";
     }
 
     private bool IsContainerSelected() => SelectedContainer is not null;

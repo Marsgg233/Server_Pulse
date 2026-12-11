@@ -5,7 +5,7 @@ namespace ServerPulse.Launcher;
 
 /// <summary>
 /// Держит дочерние процессы в Job Object с KILL_ON_JOB_CLOSE:
-/// если лаунчер завершится аварийно, сервер, клиент и туннель не останутся висеть.
+/// если лаунчер завершится аварийно, сервер и клиент не останутся висеть.
 /// </summary>
 internal sealed class ProcessJob : IDisposable
 {

@@ -1,3 +1,4 @@
+using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -10,6 +11,8 @@ namespace GameServerManager.UI;
 
 public partial class App : Avalonia.Application
 {
+    private MainWindow? _mainWindow;
+
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
@@ -19,40 +22,57 @@ public partial class App : Avalonia.Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            // Окна входа и главное окно сменяют друг друга,
-            // поэтому завершением приложения управляем явно.
-            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-
             ApiClient api = new();
-            LoginWindow loginWindow = new();
+            MainWindowViewModel viewModel = new(api);
 
-            LoginViewModel loginViewModel = new(api, login =>
+            MainWindow window = new()
             {
-                MainWindowViewModel mainViewModel = new(api, login);
-                MainWindow mainWindow = new()
-                {
-                    DataContext = mainViewModel
-                };
-
-                mainWindow.Closed += (_, _) => desktop.Shutdown();
-                desktop.MainWindow = mainWindow;
-                mainWindow.Show();
-                _ = mainViewModel.LoadContainersAsync();
-                loginWindow.Close();
-            });
-
-            loginWindow.DataContext = loginViewModel;
-            loginWindow.Closed += (_, _) =>
-            {
-                if (ReferenceEquals(desktop.MainWindow, loginWindow))
-                {
-                    desktop.Shutdown();
-                }
+                DataContext = viewModel
             };
 
-            desktop.MainWindow = loginWindow;
+            _mainWindow = window;
+            desktop.MainWindow = window;
+            desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private void TrayIcon_Clicked(object? sender, EventArgs e)
+    {
+        ShowMainWindow();
+    }
+
+    private void TrayShow_Click(object? sender, EventArgs e)
+    {
+        ShowMainWindow();
+    }
+
+    private void TrayExit_Click(object? sender, EventArgs e)
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            desktop.Shutdown();
+        }
+    }
+
+    private void ShowMainWindow()
+    {
+        if (_mainWindow is null)
+        {
+            return;
+        }
+
+        if (!_mainWindow.IsVisible)
+        {
+            _mainWindow.Show();
+        }
+
+        if (_mainWindow.WindowState == WindowState.Minimized)
+        {
+            _mainWindow.WindowState = WindowState.Normal;
+        }
+
+        _mainWindow.Activate();
     }
 }

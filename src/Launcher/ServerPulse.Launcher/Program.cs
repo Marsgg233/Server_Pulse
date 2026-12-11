@@ -5,21 +5,15 @@ namespace ServerPulse.Launcher;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static int Main()
     {
-        ApplicationConfiguration.Initialize();
-
         using Mutex mutex = new(initiallyOwned: true, "ServerPulse.Launcher.SingleInstance", out bool createdNew);
         if (!createdNew)
         {
-            MessageBox.Show(
-                "ServerPulse уже запущен. Иконка приложения находится в области уведомлений (трее).",
-                "ServerPulse",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
-            return;
+            return 0;
         }
 
-        Application.Run(new LauncherForm());
+        using LauncherContext launcher = new();
+        return launcher.RunAsync().GetAwaiter().GetResult();
     }
 }

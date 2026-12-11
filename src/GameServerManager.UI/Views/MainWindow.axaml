@@ -9,9 +9,73 @@
         MinWidth="1000" MinHeight="700"
         Background="{DynamicResource BackgroundColor}"
         Foreground="{DynamicResource TextColor}"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen"
+        ShowInTaskbar="True">
 
-    <Grid ColumnDefinitions="240, *">
+    <Grid>
+        <!-- Login inside the single window -->
+        <Grid IsVisible="{Binding !IsAuthenticated}" Margin="34">
+            <Border Background="{DynamicResource SurfaceColor}"
+                    CornerRadius="16"
+                    Padding="34"
+                    Width="560"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center">
+                <StackPanel Spacing="13">
+                    <TextBlock Text="ServerPulse"
+                               FontSize="34"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource AccentColor}"
+                               HorizontalAlignment="Center"/>
+                    <TextBlock Text="Панель управления игровыми серверами"
+                               FontSize="13"
+                               Foreground="{DynamicResource SecondaryTextColor}"
+                               HorizontalAlignment="Center"
+                               Margin="0,0,0,12"/>
+
+                    <TextBlock Text="Адрес сервера" FontSize="12" Foreground="{DynamicResource SecondaryTextColor}"/>
+                    <TextBox Text="{Binding Login.ServerUrl}"
+                             PlaceholderText="http://192.168.0.10:5056"
+                             FontFamily="Consolas, monospace"/>
+                    <TextBlock Text="Локально: http://localhost:5056. Для другого ПК укажите IP хоста или публичный адрес туннеля."
+                               FontSize="11"
+                               Foreground="{DynamicResource SecondaryTextColor}"
+                               TextWrapping="Wrap"/>
+
+                    <TextBlock Text="Логин" FontSize="12" Foreground="{DynamicResource SecondaryTextColor}" Margin="0,6,0,0"/>
+                    <TextBox Text="{Binding Login.Username}" PlaceholderText="admin"/>
+
+                    <TextBlock Text="Пароль" FontSize="12" Foreground="{DynamicResource SecondaryTextColor}"/>
+                    <TextBox Text="{Binding Login.Password}"
+                             PasswordChar="●"
+                             KeyDown="Password_KeyDown"/>
+
+                    <TextBlock Text="{Binding Login.ErrorMessage}"
+                               IsVisible="{Binding Login.HasError}"
+                               Foreground="#F87171"
+                               FontSize="12"
+                               TextWrapping="Wrap"/>
+
+                    <Button Content="Войти"
+                            Command="{Binding Login.LoginCommand}"
+                            IsEnabled="{Binding !Login.IsBusy}"
+                            Classes="primary"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"
+                            FontWeight="SemiBold"
+                            Margin="0,8,0,0"/>
+
+                    <TextBlock Text="ServerPulse 1.0"
+                               FontSize="10"
+                               Foreground="#64748B"
+                               HorizontalAlignment="Center"
+                               Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Main shell -->
+        <Grid IsVisible="{Binding IsAuthenticated}" ColumnDefinitions="240, *">
         <!-- Sidebar -->
         <Border Grid.Column="0" Background="{DynamicResource SidebarColor}" Padding="20">
             <StackPanel Spacing="20">
@@ -27,6 +91,7 @@
                 <TextBlock Text="{Binding CurrentUser}" TextWrapping="Wrap" FontSize="13" FontWeight="SemiBold"/>
                 <TextBlock Text="{Binding CurrentRole}" FontSize="11" Foreground="{DynamicResource AccentColor}"/>
                 <TextBlock Text="{Binding ServerAddress}" FontSize="10" Foreground="#64748B" TextWrapping="Wrap"/>
+                <Button Content="Выйти" Command="{Binding LogoutCommand}" Classes="nav" Margin="0,8,0,0"/>
 
                 <Separator Background="{DynamicResource SurfaceColor}"/>
                 <TextBlock Text="Статус" FontSize="12" Foreground="{DynamicResource SecondaryTextColor}"/>
@@ -250,4 +315,5 @@
 
         </Grid>
     </Grid>
+</Grid>
 </Window>
