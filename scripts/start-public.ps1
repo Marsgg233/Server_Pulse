@@ -105,7 +105,7 @@ Write-Host "2. On the college PC run GameServerManager.UI.exe." -ForegroundColor
 Write-Host "3. Paste this URL into the 'Server address' field." -ForegroundColor White
 Write-Host "4. Login: admin / admin123" -ForegroundColor White
 Write-Host ""
-Write-Host "Keep this PC and the tunnel process running during the demo." -ForegroundColor Yellow
+Write-Host "Keep this PC and the tunnel process running while the public link is needed." -ForegroundColor Yellow
 Write-Host "If the URL stops working, run Start-Public.cmd again." -ForegroundColor Yellow
 Write-Host "To stop the tunnel later, run Stop-Public.cmd." -ForegroundColor DarkGray
 Write-Host "Saved to: $urlFile" -ForegroundColor DarkGray

@@ -17,8 +17,6 @@ public sealed class ApiClient
     };
 
     public string? BaseUrl { get; private set; }
-    public string? Token { get; private set; }
-    public LoginResponse? CurrentUser { get; private set; }
 
     public async Task<LoginResponse> LoginAsync(
         string serverUrl,
@@ -73,8 +71,6 @@ public sealed class ApiClient
         }
 
         BaseUrl = normalized;
-        Token = login.Token;
-        CurrentUser = login;
         Http = new HttpClient
         {
             BaseAddress = new Uri(normalized + "/"),
@@ -82,11 +78,6 @@ public sealed class ApiClient
         };
         Http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.Token);
         return login;
-    }
-
-    public async Task<SystemStatus?> GetStatusAsync(CancellationToken cancellationToken = default)
-    {
-        return await Http.GetFromJsonAsync<SystemStatus>("api/system/status", cancellationToken);
     }
 
     private static string NormalizeUrl(string serverUrl)
@@ -159,5 +150,4 @@ public sealed record LoginResponse(
 public sealed record SystemStatus(
     string App,
     string Version,
-    string Mode,
     DateTime Time);

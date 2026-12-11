@@ -60,16 +60,11 @@
                         FontWeight="SemiBold"
                         Margin="0,8,0,0"/>
 
-                <TextBlock Text="Демо-доступ: admin / admin123   ·   operator / operator123"
-                           FontSize="11"
-                           Foreground="{DynamicResource SecondaryTextColor}"
-                           HorizontalAlignment="Center"
-                           Margin="0,4,0,0"/>
-
-                <TextBlock Text="Предзащита · .NET 10 · Avalonia · JWT"
+                <TextBlock Text="ServerPulse 1.0"
                            FontSize="10"
                            Foreground="#64748B"
-                           HorizontalAlignment="Center"/>
+                           HorizontalAlignment="Center"
+                           Margin="0,4,0,0"/>
             </StackPanel>
         </Border>
     </Grid>

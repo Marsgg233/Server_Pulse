@@ -11,18 +11,11 @@
         Foreground="{DynamicResource TextColor}"
         WindowStartupLocation="CenterScreen">
 
-    <Design.DataContext>
-        <vm:MainWindowViewModel/>
-    </Design.DataContext>
-
     <Grid ColumnDefinitions="240, *">
         <!-- Sidebar -->
         <Border Grid.Column="0" Background="{DynamicResource SidebarColor}" Padding="20">
             <StackPanel Spacing="20">
                 <TextBlock Text="ServerPulse" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource AccentColor}" HorizontalAlignment="Center"/>
-                <Border Background="#3B2F0B" CornerRadius="6" Padding="8,4" IsVisible="{Binding IsDemoMode}" HorizontalAlignment="Center">
-                    <TextBlock Text="ДЕМО-РЕЖИМ" FontSize="10" FontWeight="Bold" Foreground="#FBBF24"/>
-                </Border>
                 <Separator Background="{DynamicResource SurfaceColor}"/>
                 <Button Content="Серверы" Command="{Binding ShowContainersViewCommand}" Classes="nav" />
                 <Button Content="Образы" Command="{Binding ShowImagesViewCommand}" Classes="nav" />
@@ -33,7 +26,6 @@
                 <TextBlock Text="Пользователь" FontSize="12" Foreground="{DynamicResource SecondaryTextColor}"/>
                 <TextBlock Text="{Binding CurrentUser}" TextWrapping="Wrap" FontSize="13" FontWeight="SemiBold"/>
                 <TextBlock Text="{Binding CurrentRole}" FontSize="11" Foreground="{DynamicResource AccentColor}"/>
-                <TextBlock Text="{Binding ServerMode, StringFormat='Режим: {0}'}" FontSize="11" Foreground="{DynamicResource SecondaryTextColor}"/>
                 <TextBlock Text="{Binding ServerAddress}" FontSize="10" Foreground="#64748B" TextWrapping="Wrap"/>
 
                 <Separator Background="{DynamicResource SurfaceColor}"/>

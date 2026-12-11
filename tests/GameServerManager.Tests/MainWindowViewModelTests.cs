@@ -1,7 +1,7 @@
 using GameServerManager.UI.ViewModels;
+using GameServerManager.UI.Services;
 using GameServerManager.Application.Models;
 using Xunit;
-using System.Collections.ObjectModel;
 
 namespace GameServerManager.Tests;
 
@@ -11,7 +11,7 @@ public class MainWindowViewModelTests
     public void TestContainerSelectionUpdatesProperties()
     {
         // Arrange
-        var vm = new MainWindowViewModel();
+        var vm = new MainWindowViewModel(new ApiClient());
         var container = new ContainerModel { Id = "test-1", Names = "test-container" };
         
         // Act
@@ -25,7 +25,7 @@ public class MainWindowViewModelTests
     public void TestCommandInputReset()
     {
         // Arrange
-        var vm = new MainWindowViewModel { CommandInput = "ls" };
+        var vm = new MainWindowViewModel(new ApiClient()) { CommandInput = "ls" };
         
         // Act (simulating command execution - setting to empty is done in command logic)
         vm.CommandInput = string.Empty;

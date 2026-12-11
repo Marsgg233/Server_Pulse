@@ -10,7 +10,3 @@ serverpulse.db-shm
 serverpulse.db-wal
 logs/
 tools/
-start_missing.json
-start_ok.txt
-stats.txt
-stop.txt

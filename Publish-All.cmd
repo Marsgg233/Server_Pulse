@@ -21,6 +21,9 @@ echo.
 echo Release files are ready:
 echo   publish\ServerPulse.exe
 echo   publish\ServerPulse-Client-win-x64.zip
-echo   release\
+echo   release\ServerPulse.exe
+echo   release\ServerPulse-Client-win-x64.zip
+echo   release\ServerPulse-1.0.0-win-x64.zip
+echo   release\SHA256SUMS.txt
 echo.
 pause

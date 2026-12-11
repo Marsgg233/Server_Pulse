@@ -12,7 +12,7 @@ WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
-builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddInfrastructure();
 
 string connectionString = builder.Configuration.GetConnectionString("Default")
     ?? "Data Source=serverpulse.db";
@@ -58,7 +58,7 @@ builder.Services.AddRateLimiter(options =>
 
 WebApplication app = builder.Build();
 
-// Для предзащиты база создаётся автоматически. В production здесь будут миграции.
+// База создаётся автоматически при первом запуске.
 using (IServiceScope scope = app.Services.CreateScope())
 {
     AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();

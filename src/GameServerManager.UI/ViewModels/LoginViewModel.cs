@@ -15,10 +15,10 @@ public partial class LoginViewModel : ViewModelBase
     private string _serverUrl = "http://localhost:5056";
 
     [ObservableProperty]
-    private string _username = "admin";
+    private string _username = string.Empty;
 
     [ObservableProperty]
-    private string _password = "admin123";
+    private string _password = string.Empty;
 
     [ObservableProperty]
     private string _errorMessage = string.Empty;

@@ -28,14 +28,16 @@ public partial class App : Avalonia.Application
 
             LoginViewModel loginViewModel = new(api, login =>
             {
+                MainWindowViewModel mainViewModel = new(api, login);
                 MainWindow mainWindow = new()
                 {
-                    DataContext = new MainWindowViewModel(api, login)
+                    DataContext = mainViewModel
                 };
 
                 mainWindow.Closed += (_, _) => desktop.Shutdown();
                 desktop.MainWindow = mainWindow;
                 mainWindow.Show();
+                _ = mainViewModel.LoadContainersAsync();
                 loginWindow.Close();
             });
 

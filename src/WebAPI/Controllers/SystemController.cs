@@ -7,13 +7,6 @@ namespace GameServerManager.WebAPI.Controllers;
 [Route("api/system")]
 public sealed class SystemController : ControllerBase
 {
-    private readonly IConfiguration _configuration;
-
-    public SystemController(IConfiguration configuration)
-    {
-        _configuration = configuration;
-    }
-
     /// <summary>
     /// Публичный статус нужен экрану входа: клиент проверяет,
     /// что по указанному адресу действительно запущен ServerPulse.
@@ -25,8 +18,7 @@ public sealed class SystemController : ControllerBase
         return Ok(new
         {
             app = "ServerPulse",
-            version = "1.0.0-preddefense",
-            mode = _configuration["Docker:Mode"] ?? "Auto",
+            version = "1.0.0",
             time = DateTime.UtcNow
         });
     }

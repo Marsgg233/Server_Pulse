@@ -25,6 +25,7 @@ internal sealed class LauncherForm : Form
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(2) };
     private readonly HttpClient _publicHttp = new() { Timeout = TimeSpan.FromSeconds(12) };
     private readonly System.Windows.Forms.Timer _tunnelWatchdog;
+    private readonly ProcessJob _job = new();
     private readonly object _logLock = new();
     private readonly Icon _icon;
     private readonly Label _statusLabel;
@@ -158,7 +159,7 @@ internal sealed class LauncherForm : Form
 
         var trayHint = new Label
         {
-            Text = "Закрытие окна сворачивает приложение в трей. Сервер продолжает работать.",
+            Text = "Закрытие приложения останавливает сервер. Для работы в фоне — «Свернуть в трей».",
             Font = new Font("Segoe UI", 8.5F),
             ForeColor = Color.FromArgb(110, 125, 150),
             AutoSize = true,
@@ -210,9 +211,11 @@ internal sealed class LauncherForm : Form
     {
         if (!_exiting)
         {
-            e.Cancel = true;
-            BeginInvoke(new Action(() => HideToTray(false)));
-            return;
+            _exiting = true;
+            _tray.Visible = false;
+            StopClient();
+            StopTunnel();
+            StopServer();
         }
 
         base.OnFormClosing(e);
@@ -226,6 +229,7 @@ internal sealed class LauncherForm : Form
         _http.Dispose();
         _publicHttp.Dispose();
         _icon.Dispose();
+        _job.Dispose();
         base.OnFormClosed(e);
     }
 
@@ -348,6 +352,8 @@ internal sealed class LauncherForm : Form
     {
         string serverDirectory = Path.Combine(appRoot, "server");
         string exe = Path.Combine(serverDirectory, ServerExeName);
+        string dataDirectory = Path.Combine(_dataRoot, "data");
+        Directory.CreateDirectory(dataDirectory);
 
         if (!File.Exists(exe))
         {
@@ -363,6 +369,12 @@ internal sealed class LauncherForm : Form
             RedirectStandardError = true
         };
 
+        // База и ключ подписи живут вне распакованной версии,
+        // поэтому данные сохраняются при обновлении exe и переносе папки.
+        startInfo.Environment["ConnectionStrings__Default"] =
+            "Data Source=" + Path.Combine(dataDirectory, "serverpulse.db");
+        startInfo.Environment["Jwt__Key"] = EnsureJwtKey();
+
         var process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
         process.OutputDataReceived += (_, args) => AppendServerLog("OUT", args.Data);
         process.ErrorDataReceived += (_, args) => AppendServerLog("ERR", args.Data);
@@ -372,9 +384,38 @@ internal sealed class LauncherForm : Form
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
 
+        AssignToJob(process, "server");
         _serverProcess = process;
         _serverOwned = true;
         AppendServerLog("SYS", $"Server started: {exe}");
+    }
+
+    private void AssignToJob(Process process, string name)
+    {
+        if (!_job.Assign(process))
+        {
+            AppendServerLog("SYS", $"WARN: {name} process could not be added to the job object.");
+        }
+    }
+
+    private string EnsureJwtKey()
+    {
+        string configDirectory = Path.Combine(_dataRoot, "config");
+        Directory.CreateDirectory(configDirectory);
+        string keyPath = Path.Combine(configDirectory, "jwt.key");
+
+        if (File.Exists(keyPath))
+        {
+            string existing = File.ReadAllText(keyPath).Trim();
+            if (existing.Length >= 32)
+            {
+                return existing;
+            }
+        }
+
+        string key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
+        File.WriteAllText(keyPath, key);
+        return key;
     }
 
     private void StartClient(string appRoot)
@@ -395,7 +436,8 @@ internal sealed class LauncherForm : Form
         var startInfo = new ProcessStartInfo(exe)
         {
             WorkingDirectory = clientDirectory,
-            UseShellExecute = true
+            UseShellExecute = false,
+            CreateNoWindow = true
         };
 
         var process = Process.Start(startInfo)
@@ -403,6 +445,7 @@ internal sealed class LauncherForm : Form
 
         process.EnableRaisingEvents = true;
         process.Exited += (_, _) => OnClientExited(process);
+        AssignToJob(process, "client");
         _clientProcess = process;
     }
 
@@ -442,8 +485,8 @@ internal sealed class LauncherForm : Form
             }
 
             _clientProcess = null;
-            SetStatus("Клиент закрыт. Сервер продолжает работать.");
-            Notify("Клиент закрыт. Сервер продолжает работать — открыть его можно из трея.", ToolTipIcon.Info);
+            SetStatus("Клиент закрыт. Останавливаю сервер...");
+            ExitApplication();
         });
     }
 
@@ -633,6 +676,7 @@ internal sealed class LauncherForm : Form
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
 
+            AssignToJob(process, "tunnel");
             _tunnelProcess = process;
             AppendTunnelLog("SYS", "Tunnel started via localhost.run.");
         }
@@ -1024,10 +1068,10 @@ internal sealed class LauncherForm : Form
                     continue;
                 }
 
-                if (Directory.GetLastWriteTimeUtc(directory) < DateTime.UtcNow.AddDays(-14))
-                {
-                    TryDeleteDirectory(directory);
-                }
+                // Старые распаковки не нужны: при повторном запуске старого exe
+                // компоненты будут извлечены заново. Если файлы заняты другим
+                // экземпляром, удаление просто не сработает.
+                TryDeleteDirectory(directory);
             }
         }
         catch

@@ -18,19 +18,12 @@ namespace GameServerManager.UI.ViewModels;
 public partial class MainWindowViewModel : ViewModelBase
 {
     private readonly HttpClient _httpClient;
-    private readonly ApiClient _api;
 
     [ObservableProperty]
     private string _currentUser = "Гость";
 
     [ObservableProperty]
     private string _currentRole = string.Empty;
-
-    [ObservableProperty]
-    private string _serverMode = string.Empty;
-
-    [ObservableProperty]
-    private bool _isDemoMode;
 
     [ObservableProperty]
     private string _serverAddress = string.Empty;
@@ -108,44 +101,18 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private CancellationTokenSource? _liveStatsCts;
 
-    // Конструктор без параметров нужен дизайнеру Avalonia.
-    public MainWindowViewModel() : this(new ApiClient())
-    {
-    }
-
     public MainWindowViewModel(ApiClient api, LoginResponse? login = null)
     {
-        _api = api;
         _httpClient = api.Http;
         ServerAddress = api.BaseUrl ?? "http://localhost:5056";
 
-        // По умолчанию подставляем Valheim: его порт 2456 свободен
-        // в демо-наборе, поэтому кнопка «Создать» сразу показывает успешный сценарий.
-        ContainerName = string.Empty;
-        SelectedTemplate = Templates[3];
+        // Шаблон по умолчанию; порт и образ подставляются из шаблона.
+        SelectedTemplate = Templates[0];
 
         if (login is not null)
         {
             CurrentUser = login.DisplayName;
             CurrentRole = login.Role;
-            _ = LoadServerStatusAsync();
-        }
-
-        _ = LoadContainersAsync();
-    }
-
-    private async Task LoadServerStatusAsync()
-    {
-        try
-        {
-            SystemStatus? status = await _api.GetStatusAsync();
-            bool isDemo = status?.Mode.Equals("Demo", StringComparison.OrdinalIgnoreCase) == true;
-            IsDemoMode = isDemo;
-            ServerMode = isDemo ? "Демо" : "Docker";
-        }
-        catch
-        {
-            ServerMode = "offline";
         }
     }
 
