@@ -1,5 +1,7 @@
+using System;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Platform;
 using GameServerManager.UI.ViewModels;
 
 namespace GameServerManager.UI.Views;
@@ -9,6 +11,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://GameServerManager.UI/Assets/ServerPulse.png")));
     }
 
     private async void Terminal_KeyDown(object? sender, KeyEventArgs e)

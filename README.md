@@ -14,10 +14,34 @@
 - Защищены все операции с контейнерами; анонимно доступны только `/health`, `/api/system/status` и вход.
 - SQLite-база пользователей создаётся автоматически, администратор и оператор засеиваются при первом запуске.
 - Клиент Avalonia: экран входа с адресом сервера, сохранение последнего адреса, шаблоны игровых серверов, управление контейнерами, логи, метрики, exec-консоль.
-- Один запуск на хосте: `Start-ServerPulse.cmd` (сервер + клиент).
-- Публичный HTTPS-доступ через `Start-Public.cmd` (localhost.run, без регистрации).
+- Единый файл запуска `ServerPulse.exe`: сам распаковывает сервер и клиент, запускает API и открывает приложение; иконка и сворачивание в трей.
+- Публичный HTTPS-доступ одной кнопкой в лаунчере (localhost.run, без регистрации).
 - Демо-режим Docker: все сценарии работают без установленного Docker.
 - 16 автотестов (хэширование паролей, демо-адаптер Docker).
+
+---
+
+## Один файл — `ServerPulse.exe`
+
+Самый простой способ запустить всё:
+
+1. Запустить `publish\ServerPulse.exe` (или `release\ServerPulse.exe`).
+2. При первом запуске файл распаковывает сервер и клиент в `%LOCALAPPDATA%\ServerPulse\app` (10–20 секунд).
+3. Сервер поднимается на `0.0.0.0:5056`, затем открывается окно входа клиента.
+4. Войти: `admin` / `admin123`.
+
+Что важно знать:
+
+- `.NET`, Docker и отдельный запуск сервера/клиента не нужны.
+- Окно лаунчера после запуска сворачивается в трей; сервер продолжает работать.
+- Кнопка **«Публичная ссылка»** поднимает HTTPS-туннель, показывает адрес и копирует его в буфер обмена.
+- Пока туннель открыт, лаунчер раз в минуту проверяет ссылку и не даёт ей «заснуть»; если ссылка перестала отвечать, нажатие кнопки перезапускает туннель.
+- Кнопка **«Остановить и выйти»** (в окне лаунчера или в меню трея) останавливает сервер и туннель.
+- Логи: `%LOCALAPPDATA%\ServerPulse\logs\server.log` и `tunnel.log`.
+- Размер файла — около 193 МБ: внутри уже лежат self-contained сервер, клиент и .NET-рантайм.
+- При первом запуске Windows SmartScreen может предупредить: «Подробнее» → «Выполнить всё равно».
+
+Если нужен «классический» запуск из папок — остаются `Start-ServerPulse.cmd`, `Start-Server.cmd` и `Start-Client.cmd`.
 
 ---
 
@@ -25,13 +49,15 @@
 
 ### Вариант 1. Готовая сборка
 
-1. Запустить `Start-ServerPulse.cmd`.
+1. Запустить `ServerPulse.exe`.
 2. Войти в открывшемся клиенте:
    - адрес: `http://localhost:5056`
    - логин: `admin`
    - пароль: `admin123`
 
-Скрипт сам поднимает API на `0.0.0.0:5056` и открывает клиент. Повторный запуск безопасен: если сервер уже работает, он не запускается второй раз.
+Лаунчер сам поднимает API на `0.0.0.0:5056` и открывает клиент. Повторный запуск безопасен: если сервер уже работает, второй экземпляр не стартует.
+
+Альтернатива без лаунчера: `Start-ServerPulse.cmd` — скрипт поднимает сервер и клиент из `publish\Server` и `publish\Client`.
 
 ### Вариант 2. Из исходников
 
@@ -43,10 +69,36 @@ dotnet run --project src/WebAPI/GameServerManager.WebAPI.csproj
 dotnet run --project src/GameServerManager.UI/GameServerManager.UI.csproj
 ```
 
-Пересобрать готовые папки `publish\Server` и `publish\Client`:
+Пересобрать всё, включая единый `publish\ServerPulse.exe` и архив клиента:
 
 ```powershell
 Publish-All.cmd
+```
+
+Скрипт `Publish-All.cmd` вызывает `scripts\Build-Release.ps1` и на время сборки останавливает запущенные сервер и клиент.
+
+---
+
+## Публикация на GitHub
+
+Готовые файлы для релиза лежат в папке `release\`:
+
+- `ServerPulse.exe` — всё в одном для ПК-хоста;
+- `ServerPulse-Client-win-x64.zip` — тонкий клиент для другого ПК;
+- `README.md` — описание.
+
+Через сайт GitHub:
+
+1. Открыть репозиторий → **Releases** → **Draft a new release**.
+2. Указать тег, например `v1.0.0`, и заголовок `ServerPulse 1.0.0`.
+3. Прикрепить `ServerPulse.exe` и `ServerPulse-Client-win-x64.zip` в разделе **Attach binaries**.
+4. Нажать **Publish release**.
+
+Через GitHub CLI (если репозиторий уже создан и настроен):
+
+```powershell
+gh release create v1.0.0 release\ServerPulse.exe release\ServerPulse-Client-win-x64.zip `
+  --title "ServerPulse 1.0.0" --notes "Первый дипломный релиз: JWT-авторизация, роли, удалённый доступ, демо-режим Docker."
 ```
 
 ---
@@ -57,20 +109,22 @@ Publish-All.cmd
 
 На хосте:
 
-1. Запустить `Start-Public.cmd`.
-2. Скрипт поднимет сервер и SSH-туннель через `localhost.run`.
-3. В консоли появится ссылка вида `https://xxxxxxxx.app.lhr.life`; она же копируется в буфер обмена и сохраняется в `publish\public-url.txt`.
+1. Запустить `ServerPulse.exe`.
+2. Нажать **«Публичная ссылка»** в окне лаунчера (или в меню иконки в трее).
+3. Через несколько секунд ссылка вида `https://xxxxxxxx.app.lhr.life` появится в окне и скопируется в буфер обмена; она же сохраняется в `%LOCALAPPDATA%\ServerPulse\public-url.txt`.
+
+Альтернатива без лаунчера: `Start-Public.cmd` — он поднимет сервер и туннель, а ссылку положит в `publish\public-url.txt`.
 
 На клиентском ПК:
 
-1. Скопировать папку `publish\Client` или архив `publish\ServerPulse-Client-win-x64.zip`, распаковать.
+1. Скопировать папку `publish\Client`, `release\ServerPulse-Client-win-x64.zip` (или архив из GitHub-релиза), распаковать.
 2. Запустить `GameServerManager.UI.exe`.
 3. Вставить ссылку в поле «Адрес сервера» и войти.
 
 Важно:
 
-- Хост и окно туннеля должны оставаться включёнными.
-- Бесплатный домен localhost.run периодически меняется. Если ссылка перестала открываться — снова запустить `Start-Public.cmd` и вставить новую ссылку.
+- Хост должен оставаться включённым; лаунчер можно свернуть в трей, но не выбирать «Остановить и выйти».
+- Бесплатный домен localhost.run периодически меняется. Если ссылка перестала открываться — нажать «Публичная ссылка» ещё раз и взять новый адрес; если домен прежний и туннель завис, лаунчер сам перезапустит его.
 - Туннель даёт HTTPS на участке «клиент → localhost.run»; до локального сервера трафик идёт по localhost.
 
 ### Вариант B. Локальная сеть
@@ -117,7 +171,16 @@ Publish-All.cmd
 Переключение на реальный Docker:
 
 1. Запустить Docker Desktop и дождаться статуса Engine running.
-2. В `publish\Server\appsettings.json` (или `src\WebAPI\appsettings.json`) установить:
+2. Задать переменную окружения перед запуском лаунчера:
+
+   ```powershell
+   $env:Docker__Mode = "Real"
+   .\ServerPulse.exe
+   ```
+
+   Либо отредактировать `appsettings.json` сервера:
+   - при запуске через лаунчер: `%LOCALAPPDATA%\ServerPulse\app\<hash>\server\appsettings.json`;
+   - при запуске из исходников: `publish\Server\appsettings.json` или `src\WebAPI\appsettings.json`.
 
    ```json
    "Docker": { "Mode": "Real" }
@@ -125,7 +188,7 @@ Publish-All.cmd
 
 3. Перезапустить сервер.
 
-В режиме `Real` используются настоящие контейнеры через Docker.DotNet. Клиенту Docker не нужен ни в одном из режимов.
+В режиме `Real` используются настоящие контейнеры через Docker.DotNet. Клиенту Docker не нужен ни в одном из режимов. Docker должен быть установлен и запущен только на хосте.
 
 ---
 
@@ -160,6 +223,11 @@ ASP.NET Core WebAPI
         │                          ├── DockerService (Docker.DotNet)
         │                          └── DemoDockerService (без Docker)
         └── SystemController (публичный статус для экрана входа)
+
+ServerPulse.exe (лаунчер)
+        ├── распаковывает сервер и клиент
+        ├── запускает WebAPI и клиент
+        └── поднимает SSH-туннель localhost.run по кнопке
 ```
 
 Слои:
@@ -169,6 +237,7 @@ ASP.NET Core WebAPI
 - `Infrastructure` — EF Core, SQLite, JWT-хэширование, Docker-адаптеры.
 - `WebAPI` — REST API, аутентификация, авторизация, rate limiting.
 - `GameServerManager.UI` — Avalonia-клиент (MVVM, CommunityToolkit.Mvvm).
+- `Launcher` — единый `ServerPulse.exe`: распаковка, запуск, трей, публичный туннель.
 - `tests` — xUnit-тесты.
 
 ---
@@ -216,11 +285,16 @@ src/
   Infrastructure/         EF Core, безопасность, Docker
   WebAPI/                 REST API
   GameServerManager.UI/   Avalonia-клиент
+  Launcher/               единый ServerPulse.exe
 tests/                    xUnit-тесты
-scripts/start-public.ps1  публичный туннель
+assets/                   иконка ServerPulse.ico / .png
+scripts/Build-Release.ps1 сборка лаунчера и релизных файлов
+scripts/start-public.ps1  публичный туннель (резервный запуск)
+scripts/make-icon.ps1     пересоздание иконки из картинки
+release/                  ServerPulse.exe + клиентский ZIP для GitHub Releases
 publish/                  готовые сборки (создаются Publish-All.cmd)
-Start-ServerPulse.cmd     сервер + клиент
-Start-Public.cmd          сервер + публичная ссылка
+Start-ServerPulse.cmd     сервер + клиент (без лаунчера)
+Start-Public.cmd          сервер + публичная ссылка (без лаунчера)
 Stop-Public.cmd           остановка туннеля
 Allow-Firewall-5056.cmd   правило файрвола для локальной сети
 ```
@@ -236,7 +310,7 @@ Allow-Firewall-5056.cmd   правило файрвола для локальн�
 Проверить, что сервер запущен: `http://localhost:5056/health` на хосте. Для другого ПК — что открыт порт 5056 и указан правильный IP.
 
 **Публичная ссылка не открывается.**
-Бесплатный туннель мог перезапуститься. Запустить `Start-Public.cmd` заново и взять новую ссылку из консоли или `publish\public-url.txt`.
+Бесплатный туннель мог перезапуститься. Нажать «Публичная ссылка» в лаунчере ещё раз (или запустить `Start-Public.cmd`) и взять новый адрес из окна, буфера обмена или `public-url.txt`.
 
 **Порт 5056 занят.**
 Остановить старый процесс:
