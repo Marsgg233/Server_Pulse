@@ -7,7 +7,8 @@ $ErrorActionPreference = "Stop"
 
 $root = Split-Path -Parent $PSScriptRoot
 if ([string]::IsNullOrWhiteSpace($Source)) {
-    $Source = Join-Path $root "assets\logo-source.jpeg"
+    $pngSource = Join-Path $root "assets\logo-source.png"
+    $Source = if (Test-Path $pngSource) { $pngSource } else { Join-Path $root "assets\logo-source.jpeg" }
 }
 if ([string]::IsNullOrWhiteSpace($OutDir)) {
     $OutDir = Join-Path $root "assets"
